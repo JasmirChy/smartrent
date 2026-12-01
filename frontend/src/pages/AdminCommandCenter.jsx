@@ -1329,7 +1329,7 @@ export default function AdminCommandCenter() {
               )}
             >
               <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{t('Reset DB', 'रिसेट')}</span>
+              <span className="truncate">{t('Delete all Data', 'सबै डाटा मेटाउनुहोस्')}</span>
             </button>
           </div>
         </div>
@@ -1545,7 +1545,7 @@ export default function AdminCommandCenter() {
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold transition self-start lg:self-auto"
               >
                 <RotateCcw className="w-3.5 h-3.5" />{' '}
-                {t('Wipe All Tenants & Reset DB', 'सबै भाडावाल हटाई डाटाबेस रिसेट गर्नुहोस्')}
+                {t('Wipe All Tenants & Delete all tenants', 'सबै भाडावाल मेटाउनुहोस्')}
               </button>
             )}
           </div>
