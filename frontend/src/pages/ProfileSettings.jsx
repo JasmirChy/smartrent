@@ -930,7 +930,13 @@ export default function ProfileSettings() {
                   {t('Next Rent Due Date (AD / BS)', 'अर्को भाडा तिर्ने मिति (AD / BS)')}
                 </span>
                 <strong className="text-xs sm:text-sm text-slate-900 mt-0.5 block">
-                  {formatDualDate(roomDetails.next_due_date || 'Upcoming')}
+                  {formatDualDate(
+                    recentBills.find(
+                      (b) => !['APPROVED', 'PAID_CASH'].includes(b.status) && b.due_date
+                    )?.due_date ||
+                      roomDetails.next_due_date ||
+                      'Upcoming'
+                  )}
                 </strong>
               </div>
               <div className="p-3.5 rounded-2xl bg-indigo-50/60 border border-indigo-100">

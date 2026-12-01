@@ -1,26 +1,29 @@
 import * as XLSX from 'xlsx';
 import { formatDualDate, formatDualMonthLabel } from './nepaliDate';
 
+const getLocalDateString = (date = new Date()) => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
 export function computeFinancialSummary({ analytics = {}, bills = [], expenses = [] }) {
   const kpis = analytics?.kpis || {};
   const settledBills = bills.filter((b) => ['APPROVED', 'PAID_CASH'].includes(b.status));
 
-  // Current date and 10 days ahead window
   const now = new Date();
   const futureWindowDays = 10;
   const futureDate = new Date();
   futureDate.setDate(now.getDate() + futureWindowDays);
 
-  // Filter open bills: include if overdue OR due within the next 10 days
   const openBills = bills.filter((b) => {
     if (['APPROVED', 'PAID_CASH'].includes(b.status)) return false;
 
     const dueDateStr = b.due_date || b.cycle_start_date || b.created_at;
-    if (!dueDateStr) return true; // Include if no date exists
+    if (!dueDateStr) return true;
 
     const dueDate = new Date(dueDateStr);
-    
-    // Include if due date has already passed OR is within the next 10 days
     return dueDate <= futureDate;
   });
 
@@ -56,10 +59,9 @@ export function exportSmartRentFinancialExcel({
 }) {
   const wb = XLSX.utils.book_new();
   const kpis = analytics?.kpis || {};
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getLocalDateString();
   const stats = computeFinancialSummary({ analytics, bills, expenses });
 
-  // SHEET 1: EXECUTIVE SUMMARY
   const summaryRows = [
     ['SMARTRENT PROPERTY MANAGEMENT — INCOME, EXPENSES & RECEIPTS REPORT'],
     ['Generated On (AD / BS)', formatDualDate(todayStr)],
@@ -82,7 +84,6 @@ export function exportSmartRentFinancialExcel({
   wsSummary['!cols'] = [{ wch: 44 }, { wch: 26 }];
   XLSX.utils.book_append_sheet(wb, wsSummary, 'Executive Summary');
 
-  // SHEET 2: TENANT PAYMENTS & RECEIPTS
   const paymentRows = bills.map((b, idx) => ({
     'S.N.': idx + 1,
     'Receipt / Ref ID': b.transaction_reference || `BILL-${b.id}`,
@@ -109,10 +110,9 @@ export function exportSmartRentFinancialExcel({
   const wsPayments = XLSX.utils.json_to_sheet(
     paymentRows.length > 0 ? paymentRows : [{ Info: 'No bills or receipts recorded yet.' }]
   );
-  wsPayments['!cols'] = Array(20).fill({ wch: 18 });
+  wsPayments['!cols'] = Array.from({ length: 20 }, () => ({ wch: 18 }));
   XLSX.utils.book_append_sheet(wb, wsPayments, 'Payments & Receipts');
 
-  // SHEET 3: HOUSE EXPENSES
   const expenseRows = expenses.map((exp, idx) => ({
     'S.N.': idx + 1,
     'Expense Date (AD / BS)': exp.expense_date ? formatDualDate(exp.expense_date) : 'N/A',
@@ -127,8 +127,6 @@ export function exportSmartRentFinancialExcel({
   wsExpenses['!cols'] = [{ wch: 6 }, { wch: 24 }, { wch: 24 }, { wch: 28 }, { wch: 16 }, { wch: 30 }];
   XLSX.utils.book_append_sheet(wb, wsExpenses, 'House Expenses');
 
-  // SHEET 4: TENANT SUMMARY
-  // SHEET 4: TENANT SUMMARY (Synced with 10-day openBills & settledBills)
   const tenantRows = tenants.map((u, idx) => {
     const tenantOpenPending = stats.openBills
       .filter(
@@ -148,7 +146,7 @@ export function exportSmartRentFinancialExcel({
       'Pending Dues (10-Day Window, Rs.)': tenantOpenPending,
     };
   });
-  
+
   const wsTenants = XLSX.utils.json_to_sheet(
     tenantRows.length > 0 ? tenantRows : [{ Info: 'No registered tenants.' }]
   );

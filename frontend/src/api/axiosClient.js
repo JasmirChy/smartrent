@@ -12,6 +12,20 @@ const asArray = (data) => {
   return [];
 };
 
+let isRefreshing = false;
+let failedQueue = [];
+
+const processQueue = (error, token = null) => {
+  failedQueue.forEach((prom) => {
+    if (error) {
+      prom.reject(error);
+    } else {
+      prom.resolve(token);
+    }
+  });
+  failedQueue = [];
+};
+
 axiosClient.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('smartrent_access_token');
@@ -27,30 +41,51 @@ axiosClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
+      if (isRefreshing) {
+        return new Promise((resolve, reject) => {
+          failedQueue.push({ resolve, reject });
+        })
+          .then((token) => {
+            originalRequest.headers.Authorization = `Bearer ${token}`;
+            return axiosClient(originalRequest);
+          })
+          .catch((err) => Promise.reject(err));
+      }
+
       originalRequest._retry = true;
+      isRefreshing = true;
+
       const refreshToken = localStorage.getItem('smartrent_refresh_token');
-      if (refreshToken) {
-        try {
-          const res = await axios.post(`${API_BASE_URL}/accounts/token/refresh/`, {
-            refresh: refreshToken,
-          });
-          const newAccess = res.data.access;
-          localStorage.setItem('smartrent_access_token', newAccess);
-          originalRequest.headers.Authorization = `Bearer ${newAccess}`;
-          return axiosClient(originalRequest);
-        } catch (refreshErr) {
-          localStorage.removeItem('smartrent_access_token');
-          localStorage.removeItem('smartrent_refresh_token');
-          localStorage.removeItem('smartrent_user');
-        }
+      if (!refreshToken) {
+        isRefreshing = false;
+        return Promise.reject(error);
+      }
+
+      try {
+        const res = await axios.post(`${API_BASE_URL}/accounts/token/refresh/`, {
+          refresh: refreshToken,
+        });
+        const newAccess = res.data.access;
+        localStorage.setItem('smartrent_access_token', newAccess);
+        axiosClient.defaults.headers.common.Authorization = `Bearer ${newAccess}`;
+        originalRequest.headers.Authorization = `Bearer ${newAccess}`;
+        processQueue(null, newAccess);
+        return axiosClient(originalRequest);
+      } catch (refreshErr) {
+        processQueue(refreshErr, null);
+        localStorage.removeItem('smartrent_access_token');
+        localStorage.removeItem('smartrent_refresh_token');
+        localStorage.removeItem('smartrent_user');
+        return Promise.reject(refreshErr);
+      } finally {
+        isRefreshing = false;
       }
     }
     return Promise.reject(error);
   }
 );
 
-// --- PAYMENT QR CODE HELPERS ---
 export const fetchPaymentQRConfig = async () => {
   try {
     const res = await axiosClient.get('/billing/payment-qr/');
@@ -90,12 +125,10 @@ export const downloadFileFromUrl = async (fileUrl, defaultFileName = 'SmartRent-
     document.body.removeChild(link);
     window.URL.revokeObjectURL(blobUrl);
   } catch {
-    // Fallback if CORS blocks blob fetch
     window.open(fileUrl, '_blank', 'noopener,noreferrer');
   }
 };
 
-// --- ADMIN ROOM DETAILS & PHOTO HELPERS ---
 export const updateRoomDetails = async (roomId, payload) => {
   const res = await axiosClient.patch(`/rooms/${roomId}/`, payload);
   return res.data;
@@ -113,7 +146,6 @@ export const deleteRoomImage = async (roomId, imageId) => {
   return res.data;
 };
 
-// --- ROOM RESERVATION API HELPERS ---
 export const fetchReservations = async () => {
   try {
     const res = await axiosClient.get('/rooms/reservations/');
@@ -135,7 +167,6 @@ export const processReservationAction = async (reservationId, actionPayload) => 
   return res.data;
 };
 
-// --- TENANT KYC & DIGITAL LEASE API HELPERS ---
 export const fetchKYCProfile = async () => {
   try {
     const res = await axiosClient.get('/accounts/kyc/');
@@ -174,7 +205,6 @@ export const auditKYC = async (id, action, notes) => {
   return res.data;
 };
 
-// --- ADMIN USER, ADMIN TEAM & SYSTEM RESET HELPERS ---
 export const fetchAdminUsersManagement = async () => {
   try {
     const res = await axiosClient.get('/accounts/admin/users-management/');
@@ -201,19 +231,16 @@ export const resetSmartRentDatabase = async (confirmPhrase) => {
   return res.data;
 };
 
-// --- CHAT CONVERSATION DELETE HELPER ---
 export const deleteEntireChat = async (otherUserId) => {
   const res = await axiosClient.delete(`/communication/messages/${otherUserId}/delete/`);
   return res.data;
 };
 
-// --- BILLING & SUB-METER HELPERS ---
 export const triggerBulkGenerateBills = async () => {
   const res = await axiosClient.post('/billing/bulk-generate/');
   return res.data;
 };
 
-// --- ITEM A: NOTICE BOARD HELPERS ---
 export const fetchNotices = async () => {
   try {
     const res = await axiosClient.get('/communication/notices/');
@@ -233,7 +260,6 @@ export const deleteNotice = async (id) => {
   return res.data;
 };
 
-// --- ITEM B: MOVE-OUT & SETTLEMENT HELPERS ---
 export const fetchMoveOutStatus = async () => {
   try {
     const res = await axiosClient.get('/rooms/move-out/status/');

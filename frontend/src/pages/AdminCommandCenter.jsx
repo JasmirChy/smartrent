@@ -3507,41 +3507,58 @@ export default function AdminCommandCenter() {
                           </button>
                         )}
                       </div>
-                      {u.room_details ? (
-                        <div className="grid grid-cols-2 gap-2 pt-1">
-                          <div>
-                            <span className="text-slate-400 block">
-                              {t('Move-In Date (AD / BS)', 'सरेको मिति (AD / BS)')}
-                            </span>
-                            <strong>{formatDualDate(u.room_details.entry_date)}</strong>
+                     {u.room_details ? (() => {
+                        const userRoomId = u.room_details.room_id ?? u.room_details.id;
+                        const matchedBill =
+                          (bills || []).find(
+                            (b) =>
+                              (userRoomId != null && Number(b.room_id ?? b.room) === Number(userRoomId)) &&
+                              !['APPROVED', 'PAID_CASH'].includes(b.status)
+                          ) ||
+                          (bills || []).find(
+                            (b) =>
+                              (b.tenant && u.id && Number(b.tenant) === Number(u.id) && !['APPROVED', 'PAID_CASH'].includes(b.status)) ||
+                              (b.tenant_email && u.email && b.tenant_email === u.email && !['APPROVED', 'PAID_CASH'].includes(b.status))
+                          );
+
+                        const resolvedNextDueDate = matchedBill?.due_date || u.room_details.next_due_date;
+
+                        return (
+                          <div className="grid grid-cols-2 gap-2 pt-1">
+                            <div>
+                              <span className="text-slate-400 block">
+                                {t('Move-In Date (AD / BS)', 'सरेको मिति (AD / BS)')}
+                              </span>
+                              <strong>{formatDualDate(u.room_details.entry_date)}</strong>
+                            </div>
+                            <div>
+                              <span className="text-slate-400 block">
+                                {t('Next Due Date (AD / BS)', 'अर्को मिति (AD / BS)')}
+                              </span>
+                              <strong className="text-amber-700">
+                                {formatDualDate(resolvedNextDueDate)}
+                              </strong>
+                            </div>
+                            <div>
+                              <span className="text-slate-400 block">
+                                {t('Sub-Meter Reading', 'सब-मिटर रिडिङ')}
+                              </span>
+                              <strong className="text-indigo-600">
+                                {u.room_details.current_meter_reading ?? 0} {t('units', 'युनिट')}
+                              </strong>
+                            </div>
+                            <div>
+                              <span className="text-slate-400 block">
+                                {t('Utility Rates', 'बिजुली र पानी दर')}
+                              </span>
+                              <strong>
+                                {t('Water Rs.', 'पानी रु.')} {u.room_details.fixed_water_bill ?? 0} •{' '}
+                                {t('Elec Rs.', 'बिजुली रु.')} {u.room_details.electricity_rate ?? 0}/u
+                              </strong>
+                            </div>
                           </div>
-                          <div>
-                            <span className="text-slate-400 block">
-                              {t('Next Due Date (AD / BS)', 'अर्को मिति (AD / BS)')}
-                            </span>
-                            <strong className="text-amber-700">
-                              {formatDualDate(u.room_details.next_due_date)}
-                            </strong>
-                          </div>
-                          <div>
-                            <span className="text-slate-400 block">
-                              {t('Sub-Meter Reading', 'सब-मिटर रिडिङ')}
-                            </span>
-                            <strong className="text-indigo-600">
-                              {u.room_details.current_meter_reading} {t('units', 'युनिट')}
-                            </strong>
-                          </div>
-                          <div>
-                            <span className="text-slate-400 block">
-                              {t('Utility Rates', 'बिजुली र पानी दर')}
-                            </span>
-                            <strong>
-                              {t('Water Rs.', 'पानी रु.')} {u.room_details.fixed_water_bill} •{' '}
-                              {t('Elec Rs.', 'बिजुली रु.')} {u.room_details.electricity_rate}/u
-                            </strong>
-                          </div>
-                        </div>
-                      ) : (
+                        );
+                      })() : (
                         <p className="text-slate-400 py-2">
                           {t(
                             'This user is not currently assigned to an active room.',
