@@ -2013,6 +2013,19 @@ export default function AdminCommandCenter() {
                 {displayedRoomsList.map((room) => {
                   const occupied = room.is_occupied;
                   const tenant = room.active_tenancy;
+
+                  const roomActiveBill =
+                    (bills || []).find(
+                      (b) =>
+                        Number(b.room_id ?? b.room) === Number(room.id) &&
+                        !['APPROVED', 'PAID_CASH'].includes(b.status)
+                    ) ||
+                    (bills || []).find(
+                      (b) => Number(b.room_id ?? b.room) === Number(room.id)
+                    );
+
+                  const nextDueDate = roomActiveBill?.due_date || tenant?.next_due_date;
+
                   return (
                     <div
                       key={room.id}
@@ -2034,7 +2047,7 @@ export default function AdminCommandCenter() {
                               {t('Room', 'कोठा')} {room.room_number}
                             </h4>
                             <span className="text-[10px] font-bold text-slate-400">
-                              • {t('Rs.', 'रु.')} {Number(room.base_rent || 0).toLocaleString()}
+                              - {t('Rs.', 'रु.')} {Number(room.base_rent || 0).toLocaleString()}
                             </span>
                           </div>
                           <span
@@ -2055,6 +2068,7 @@ export default function AdminCommandCenter() {
                             ? tenant.full_name
                             : t('Ready for Assignment', 'भाडाका लागि खाली')}
                         </p>
+
                         {/* Room Tagline, Area (sq.ft) & Quick Edit Bar */}
                         <div className="flex items-center justify-between gap-2 bg-indigo-50/70 border border-indigo-100 px-3 py-2 rounded-xl mb-2.5">
                           <div className="min-w-0">
@@ -2105,7 +2119,7 @@ export default function AdminCommandCenter() {
                           <p className="text-[11px] text-slate-500 truncate">
                             {t('Next Due:', 'अर्को मिति:')}{' '}
                             <strong className="text-slate-700">
-                              {formatDualDate(tenant.next_due_date)}
+                              {nextDueDate ? formatDualDate(nextDueDate) : t('Not Set', 'तोकिएको छैन')}
                             </strong>
                           </p>
                         )}
