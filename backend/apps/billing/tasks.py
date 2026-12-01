@@ -105,19 +105,19 @@ def dispatch_due_rent_email_reminders(force=False):
     tenant_names = []
     for bill in due_bills:
         rent_total, water_total, rent_note, water_note = _get_bill_email_breakdown(bill)
-        subject = f"SmartRent - Monthly Rent & Meter Reading Reminder (Room {bill.room.room_number})"
+        subject = f"SmartRent - मासिक भाडा तथा मिटर रिडिङ सुचना   (Room {bill.room.room_number})"
         message = (
-            f"Namaste {bill.tenant.full_name},\n\n"
-            f"Your monthly rental cycle for Room {bill.room.room_number} (Entry Date: {bill.tenancy.entry_date}) "
-            f"is due on {bill.due_date}.\n\n"
-            f"Fixed Breakdown:\n"
-            f"• Base Room Rent{rent_note}: Rs. {rent_total}\n"
-            f"• Fixed Water Bill{water_note}: Rs. {water_total}\n"
-            f"• Previous Electricity Meter Reading: {bill.previous_meter_reading} units\n"
-            f"• Electricity Rate: Rs. {bill.electricity_rate} per unit\n"
-            f"• Any Property Damage Fine: Rs. {bill.damage_fine_amount}\n\n"
-            f"Please log in to your SmartRent Tenant Dashboard, enter your current electricity meter reading, "
-            f"and upload your meter photo and payment screenshot (or pay cash directly to Admin).\n\n"
+            f"नमस्ते {bill.tenant.full_name},\n\n"
+            f"तपाईंको Room {bill.room.room_number} (Entry Date: {bill.tenancy.entry_date}) को मासिक भाडा चक्र "
+            f"{bill.due_date} मा तिर्नुपर्ने मिति रहेको छ।\n\n"
+            f"निर्धारित विवरण:\n"
+            f"• कोठाको आधारभूत भाडा{rent_note}: Rs. {rent_total}\n"
+            f"• निश्चित पानी बिल{water_note}: Rs. {water_total}\n"
+            f"• अघिल्लो बिजुली मिटर रिडिङ: {bill.previous_meter_reading} units\n"
+            f"• बिजुली दर: Rs. {bill.electricity_rate} per unit\n"
+            f"• सम्पत्ति क्षति जरिवाना: Rs. {bill.damage_fine_amount}\n\n"
+            f"कृपया आफ्नो SmartRent Tenant Dashboard मा लगइन गरी हालको बिजुली मिटर रिडिङ राख्नुहोस् "
+            f"र मिटर फोटो तथा भुक्तानी स्क्रीनशट अपलोड गर्नुहोस् (वा सिधै Admin लाई नगद तिर्नुहोस्)।\n\n"
             f"— SmartRent House Management"
         )
         send_billing_notification_email(
