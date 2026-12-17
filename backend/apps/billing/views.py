@@ -1230,3 +1230,15 @@ class TriggerDueRemindersView(APIView):
             "sent_count": sent_count,
             "tenant_names": tenant_names,
         })
+
+class AdminDeleteBillView(APIView):
+    permission_classes = [IsAdminUserRole]
+
+    @transaction.atomic
+    def delete(self, request, bill_id):
+        bill = get_object_or_404(MonthlyBill.objects.select_for_update(), id=bill_id)
+        bill.delete()
+        return Response(
+            {"message": "Receipt / bill deleted permanently.", "deleted_id": bill_id},
+            status=status.HTTP_200_OK,
+        )

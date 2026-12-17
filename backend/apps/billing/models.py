@@ -124,6 +124,7 @@ class HouseExpense(models.Model):
     title = models.CharField(max_length=150)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     expense_date = models.DateField()
+    billing_month_label = models.CharField(max_length=50, blank=True, null=True)
     receipt_image = models.ImageField(upload_to='expenses/', null=True, blank=True)
     notes = models.TextField(blank=True)
     recorded_by = models.ForeignKey(

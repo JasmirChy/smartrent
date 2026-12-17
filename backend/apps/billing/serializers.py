@@ -123,6 +123,7 @@ class HouseExpenseSerializer(serializers.ModelSerializer):
             'title',
             'amount',
             'expense_date',
+            'billing_month_label',
             'receipt_image',
             'receipt_image_url',
             'notes',

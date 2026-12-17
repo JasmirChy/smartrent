@@ -84,6 +84,9 @@ import {
   computeFinancialSummary,
 } from '../utils/exportFinancialExcel';
 import EditRoomModal from '../components/admin/EditRoomModal';
+import MonthsAndReceiptsPanel from '../components/admin/MonthsAndReceiptsPanel';
+
+
 const COLORS = ['#4F46E5', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'];
 const MAX_EVIDENCE_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
@@ -262,6 +265,8 @@ export default function AdminCommandCenter() {
   const [expenseDate, setExpenseDate] = useState(new Date().toISOString().split('T')[0]);
   const [expenseNotes, setExpenseNotes] = useState('');
   const [expenseReceipt, setExpenseReceipt] = useState(null);
+  const [showMonthsReceipts, setShowMonthsReceipts] = useState(false);
+
 
   // 4-Second Live Auto-Sync Queries
   const { data: analytics, isLoading: analyticsLoading } = useQuery({
@@ -1257,6 +1262,21 @@ export default function AdminCommandCenter() {
               <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">{t('Ledger & Excel', 'हिसाब र Excel')}</span>
             </button>
+
+             <button
+                type="button"
+                onClick={() => {
+                  refreshAllAdminData();
+                  refetchExpenses();
+                  setShowMonthsReceipts(true);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-extrabold shadow-sm transition cursor-pointer"
+              >
+                <CalendarCheck className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{t('Months & Receipts', 'महिना र रसिद')}</span>
+              </button>
+   
+
             <button
               type="button"
               onClick={() => setShowQRModal(true)}
@@ -5939,6 +5959,12 @@ export default function AdminCommandCenter() {
           });
           refreshAllAdminData();
         }}
+      />
+      <MonthsAndReceiptsPanel
+        isOpen={showMonthsReceipts}
+        onClose={() => setShowMonthsReceipts(false)}
+        bills={bills}
+        expenses={expensesList}
       />
 
     </div>
