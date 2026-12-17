@@ -6,6 +6,7 @@ import {
   Calendar,
   TrendingUp,
   TrendingDown,
+  Wallet,
   Receipt,
   Loader2,
   Pencil,
@@ -116,6 +117,7 @@ export default function MonthsAndReceiptsPanel({
           expenseItems: [],
           totalIncome: 0,
           totalExpense: 0,
+          netProfit: 0,
         });
       }
       return map.get(monthKey);
@@ -155,9 +157,12 @@ export default function MonthsAndReceiptsPanel({
       });
     });
 
-    return Array.from(map.values()).sort((a, b) =>
-      b.monthKey.localeCompare(a.monthKey)
-    );
+    return Array.from(map.values())
+      .map((entry) => ({
+        ...entry,
+        netProfit: entry.totalIncome - entry.totalExpense,
+      }))
+      .sort((a, b) => b.monthKey.localeCompare(a.monthKey));
   }, [paidBills, expenses, activeLang, t, td]);
 
   const activeMonthData = useMemo(() => {
@@ -230,6 +235,10 @@ export default function MonthsAndReceiptsPanel({
     setDraftMonthValue(matchingOption ? matchingOption.value : item.billingMonthLabel || '');
   };
 
+  const currencyPrefix = t('Rs.', 'रु.');
+  const activeProfit = activeMonthData?.netProfit ?? 0;
+  const isActiveProfitNegative = activeProfit < 0;
+
   return (
     <div
       onClick={onClose}
@@ -242,7 +251,7 @@ export default function MonthsAndReceiptsPanel({
         <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between gap-3">
           <h3 className="text-base sm:text-lg font-black">
             {activeTab === 'MONTHS'
-              ? t('Monthly Income & Expenses', 'मासिक आम्दानी र खर्च')
+              ? t('Monthly Income, Expenses & Profit', 'मासिक आम्दानी, खर्च र नाफा')
               : t('Last Month Paid Receipts', 'गत महिनाको भुक्तानी रसिदहरू')}
           </h3>
           <button
@@ -315,6 +324,7 @@ export default function MonthsAndReceiptsPanel({
                   <div className="space-y-2 max-h-[55vh] overflow-y-auto pr-1">
                     {monthlySummaries.map((m) => {
                       const isSelected = activeMonthData?.monthKey === m.monthKey;
+                      const isLoss = m.netProfit < 0;
 
                       return (
                         <button
@@ -330,13 +340,27 @@ export default function MonthsAndReceiptsPanel({
                               : 'border-slate-200 bg-white hover:bg-slate-50'
                           }`}
                         >
-                          <p className="text-xs font-black text-slate-900">{m.label}</p>
-                          <div className="flex items-center justify-between text-[11px] mt-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-black text-slate-900">{m.label}</p>
+                            <span
+                              className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md ${
+                                isLoss
+                                  ? 'bg-rose-100 text-rose-700'
+                                  : 'bg-indigo-100 text-indigo-700'
+                              }`}
+                            >
+                              {isLoss
+                                ? t('Loss', 'घाटा')
+                                : t('Profit', 'नाफा')}{' '}
+                              {currencyPrefix} {Math.abs(m.netProfit).toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between text-[11px] mt-1.5">
                             <span className="text-emerald-700 font-bold">
-                              +{t('Rs.', 'रु.')} {m.totalIncome.toLocaleString()}
+                              +{currencyPrefix} {m.totalIncome.toLocaleString()}
                             </span>
                             <span className="text-rose-600 font-bold">
-                              -{t('Rs.', 'रु.')} {m.totalExpense.toLocaleString()}
+                              -{currencyPrefix} {m.totalExpense.toLocaleString()}
                             </span>
                           </div>
                         </button>
@@ -347,10 +371,65 @@ export default function MonthsAndReceiptsPanel({
 
                 {activeMonthData && (
                   <div className="md:col-span-8 space-y-5">
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                       <h4 className="text-sm font-black text-slate-900">
                         {activeMonthData.label}
                       </h4>
+                      <div
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black border ${
+                          isActiveProfitNegative
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                        }`}
+                      >
+                        <Wallet className="w-3.5 h-3.5" />
+                        <span>
+                          {isActiveProfitNegative
+                            ? t('Net Deficit', 'खुद घाटा')
+                            : t('Net Profit', 'खुद नाफा')}
+                          : {isActiveProfitNegative ? '-' : ''}
+                          {currencyPrefix}{' '}
+                          {Math.abs(activeProfit).toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Profit Formula Breakdown Strip */}
+                    <div className="grid grid-cols-3 gap-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 p-3 text-xs">
+                      <div>
+                        <p className="text-[10px] font-bold uppercase text-slate-500">
+                          {t('Total Income', 'कुल आम्दानी')}
+                        </p>
+                        <p className="font-black text-emerald-700 mt-0.5">
+                          {currencyPrefix}{' '}
+                          {activeMonthData.totalIncome.toLocaleString()}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold uppercase text-slate-500">
+                          {t('Total Expenses', 'कुल खर्च')}
+                        </p>
+                        <p className="font-black text-rose-700 mt-0.5">
+                          {currencyPrefix}{' '}
+                          {activeMonthData.totalExpense.toLocaleString()}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold uppercase text-slate-500">
+                          {t('Profit (Income - Expense)', 'नाफा (आम्दानी - खर्च)')}
+                        </p>
+                        <p
+                          className={`font-black mt-0.5 ${
+                            isActiveProfitNegative
+                              ? 'text-rose-700'
+                              : 'text-indigo-700'
+                          }`}
+                        >
+                          {isActiveProfitNegative ? '-' : ''}
+                          {currencyPrefix}{' '}
+                          {Math.abs(activeProfit).toLocaleString()}
+                        </p>
+                      </div>
                     </div>
 
                     {/* Income Only */}
@@ -361,7 +440,7 @@ export default function MonthsAndReceiptsPanel({
                           {t('Income', 'आम्दानी')}
                         </span>
                         <span className="text-xs font-black text-emerald-800">
-                          {t('Rs.', 'रु.')}{' '}
+                          {currencyPrefix}{' '}
                           {activeMonthData.totalIncome.toLocaleString()}
                         </span>
                       </div>
@@ -386,7 +465,7 @@ export default function MonthsAndReceiptsPanel({
                                 )}
                               </div>
                               <span className="font-black text-emerald-700">
-                                {t('Rs.', 'रु.')} {item.amount.toLocaleString()}
+                                {currencyPrefix} {item.amount.toLocaleString()}
                               </span>
                             </div>
                           ))}
@@ -402,7 +481,7 @@ export default function MonthsAndReceiptsPanel({
                           {t('Expenses', 'खर्च')}
                         </span>
                         <span className="text-xs font-black text-rose-800">
-                          {t('Rs.', 'रु.')}{' '}
+                          {currencyPrefix}{' '}
                           {activeMonthData.totalExpense.toLocaleString()}
                         </span>
                       </div>
@@ -457,7 +536,7 @@ export default function MonthsAndReceiptsPanel({
                                       <span>{t('Month', 'महिना')}</span>
                                     </button>
                                     <span className="font-black text-rose-700">
-                                      {t('Rs.', 'रु.')} {item.amount.toLocaleString()}
+                                      {currencyPrefix} {item.amount.toLocaleString()}
                                     </span>
                                   </div>
                                 </div>
@@ -567,7 +646,7 @@ export default function MonthsAndReceiptsPanel({
                             )}
                           </td>
                           <td className="py-3 px-4 font-black text-emerald-700">
-                            {t('Rs.', 'रु.')}{' '}
+                            {currencyPrefix}{' '}
                             {Number(r.total_payable || 0).toLocaleString()}
                           </td>
                           <td className="py-3 px-4">
