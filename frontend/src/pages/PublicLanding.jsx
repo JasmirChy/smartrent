@@ -35,6 +35,7 @@ import { getSafeMediaUrl } from '../utils/mediaUrl';
 import PanoramaViewer from '../components/common/PanoramaViewer';
 
 const DEFAULT_HERO_IMAGE = '/my-house.jpeg';
+const DEFAULT_HERO_VIDEO = '/my-house.mp4';
 
 const HOUSE_RULES_CATEGORIES = [
   {
@@ -436,6 +437,10 @@ export default function PublicLanding() {
   const [floorFilter, setFloorFilter] = useState('ALL');
   const [availableOnly, setAvailableOnly] = useState(false);
   const [showLightbox, setShowLightbox] = useState(false);
+
+  const [heroMediaMode, setHeroMediaMode] = useState('video'); // 'video' | 'photo'
+  const [heroVideoError, setHeroVideoError] = useState(false);
+
   const [galleryPreview, setGalleryPreview] = useState(null);
 
   const [openRuleIndex, setOpenRuleIndex] = useState(0);
@@ -633,6 +638,8 @@ export default function PublicLanding() {
     ? getSafeMediaUrl(currentPreviewImg.image_url)
     : null;
 
+  const showHeroVideo = heroMediaMode === 'video' && !heroVideoError;
+
   return (
     <div className="w-full">
       {/* HERO SECTION */}
@@ -743,12 +750,28 @@ export default function PublicLanding() {
           <div className="lg:col-span-6">
             <div className="relative rounded-3xl bg-white p-2 sm:p-3 shadow-xl shadow-indigo-950/5 border border-slate-200/80">
               <div className="relative w-full aspect-[16/10] rounded-2xl overflow-hidden bg-slate-900 group">
-                <img
-                  src={DEFAULT_HERO_IMAGE}
-                  alt={staticHeroTitle}
-                  onClick={() => setShowLightbox(true)}
-                  className="w-full h-full object-cover transition-all duration-500 cursor-pointer group-hover:scale-[1.02]"
-                />
+                {showHeroVideo ? (
+                  <video
+                    key={DEFAULT_HERO_VIDEO}
+                    src={DEFAULT_HERO_VIDEO}
+                    poster={DEFAULT_HERO_IMAGE}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    preload="metadata"
+                    onError={() => setHeroVideoError(true)}
+                    onClick={() => setShowLightbox(true)}
+                    className="w-full h-full object-cover cursor-pointer group-hover:scale-[1.02] transition-transform duration-500"
+                  />
+                ) : (
+                  <img
+                    src={DEFAULT_HERO_IMAGE}
+                    alt={staticHeroTitle}
+                    onClick={() => setShowLightbox(true)}
+                    className="w-full h-full object-cover transition-all duration-500 cursor-pointer group-hover:scale-[1.02]"
+                  />
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/10 to-slate-950/25 pointer-events-none" />
 
                 <div className="absolute top-3 left-3 flex items-center gap-1.5">
@@ -765,11 +788,38 @@ export default function PublicLanding() {
                   </a>
                 </div>
 
-                <div className="absolute top-3 right-3">
+                <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                  {!heroVideoError && (
+                    <div className="inline-flex rounded-full bg-slate-900/75 p-0.5 backdrop-blur-md border border-white/15">
+                      <button
+                        type="button"
+                        onClick={() => setHeroMediaMode('video')}
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold transition cursor-pointer ${
+                          heroMediaMode === 'video'
+                            ? 'bg-indigo-600 text-white'
+                            : 'text-slate-200 hover:text-white'
+                        }`}
+                      >
+                        {t('Video', 'भिडियो')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHeroMediaMode('photo')}
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold transition cursor-pointer ${
+                          heroMediaMode === 'photo'
+                            ? 'bg-indigo-600 text-white'
+                            : 'text-slate-200 hover:text-white'
+                        }`}
+                      >
+                        {t('Photo', 'फोटो')}
+                      </button>
+                    </div>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => setShowLightbox(true)}
-                    className="p-2 rounded-full bg-slate-900/70 hover:bg-slate-900 text-white backdrop-blur-md transition"
+                    className="p-2 rounded-full bg-slate-900/70 hover:bg-slate-900 text-white backdrop-blur-md transition cursor-pointer"
                     title={t('Fullscreen', 'पूरा स्क्रिन')}
                   >
                     <ZoomIn className="w-3.5 h-3.5" />
@@ -1195,7 +1245,7 @@ export default function PublicLanding() {
         )}
       </section>
 
-      {/* FULLSCREEN STATIC HERO IMAGE LIGHTBOX MODAL */}
+      {/* FULLSCREEN HERO MEDIA LIGHTBOX MODAL */}
       {showLightbox && (
         <div
           onClick={() => setShowLightbox(false)}
@@ -1219,12 +1269,26 @@ export default function PublicLanding() {
           </div>
 
           <div className="relative flex-1 flex items-center justify-center my-4 overflow-hidden">
-            <img
-              src={DEFAULT_HERO_IMAGE}
-              alt={staticHeroTitle}
-              onClick={(e) => e.stopPropagation()}
-              className="max-h-[80vh] max-w-[92vw] object-contain rounded-2xl shadow-2xl"
-            />
+            {showHeroVideo ? (
+              <video
+                src={DEFAULT_HERO_VIDEO}
+                poster={DEFAULT_HERO_IMAGE}
+                autoPlay
+                loop
+                muted
+                controls
+                playsInline
+                onClick={(e) => e.stopPropagation()}
+                className="max-h-[80vh] max-w-[92vw] rounded-2xl shadow-2xl bg-black"
+              />
+            ) : (
+              <img
+                src={DEFAULT_HERO_IMAGE}
+                alt={staticHeroTitle}
+                onClick={(e) => e.stopPropagation()}
+                className="max-h-[80vh] max-w-[92vw] object-contain rounded-2xl shadow-2xl"
+              />
+            )}
           </div>
         </div>
       )}
