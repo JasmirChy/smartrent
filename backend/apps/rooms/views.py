@@ -31,7 +31,8 @@ from .serializers import (
 )
 
 MAX_BANNER_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
-MAX_ROOM_IMAGE_SIZE = 200 * 1024  # 200 KB per room image
+MAX_ROOM_IMAGE_SIZE = 200 * 1024  # 200 KB per standard room image
+MAX_360_IMAGE_SIZE = 5 * 1024 * 1024  # 5 MB per 360° equirectangular panorama
 MAX_ROOM_IMAGES = 2  # Max 2 images per room
 ALLOWED_BANNER_EXTENSIONS = {
     '.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.svg', '.heic', '.heif', '.avif', '.jfif'
@@ -402,7 +403,7 @@ class AdminRoomDetailUpdateView(generics.RetrieveUpdateAPIView):
 
 class AdminRoomImageUploadView(APIView):
     """
-    Allows Admin to upload up to 2 photos per room (max 200 KB each).
+    Allows Admin to upload up to 2 photos per room (max 200 KB standard, max 5 MB for 360°).
     POST /api/rooms/<room_id>/images/
     """
     permission_classes = [IsAdminUserRole]
@@ -447,12 +448,16 @@ class AdminRoomImageUploadView(APIView):
             )
 
         caption = (request.data.get('caption') or '').strip()[:100]
+        raw_is_360 = request.data.get('is_360', False)
+        is_360 = str(raw_is_360).strip().lower() in ('true', '1', 'yes', 'on')
+        size_limit = MAX_360_IMAGE_SIZE if is_360 else MAX_ROOM_IMAGE_SIZE
+        limit_label = "5 MB" if is_360 else "200 KB"
 
         for img_file in uploaded_files:
-            if hasattr(img_file, 'size') and img_file.size > MAX_ROOM_IMAGE_SIZE:
+            if hasattr(img_file, 'size') and img_file.size > size_limit:
                 size_kb = round(img_file.size / 1024, 1)
                 return Response(
-                    {"error": f"'{img_file.name}' is {size_kb} KB. Each room photo must be under 200 KB."},
+                    {"error": f"'{img_file.name}' is {size_kb} KB. Each room photo must be under {limit_label}."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -464,14 +469,15 @@ class AdminRoomImageUploadView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            RoomImage.objects.create(room=room, image=img_file, caption=caption)
+            RoomImage.objects.create(room=room, image=img_file, caption=caption, is_360=is_360)
 
         room.refresh_from_db()
         serialized_room = RoomSerializer(room, context={'request': request}).data
+        tag = "360° photo" if is_360 else "Photo"
         return Response(
             {
                 "message": (
-                    f"Photo uploaded for Room {room.room_number} "
+                    f"{tag} uploaded for Room {room.room_number} "
                     f"({room.images.count()}/{MAX_ROOM_IMAGES} slots used)."
                 ),
                 "room": serialized_room,

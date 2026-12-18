@@ -31,6 +31,8 @@ import axiosClient, { createReservation, acceptDigitalLease } from '../api/axios
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { formatBSOnly } from '../utils/nepaliDate';
+import { getSafeMediaUrl } from '../utils/mediaUrl';
+import PanoramaViewer from '../components/common/PanoramaViewer';
 
 const DEFAULT_HERO_IMAGE = '/my-house.jpeg';
 
@@ -40,7 +42,7 @@ const HOUSE_RULES_CATEGORIES = [
     title: '1. Cleanliness & Hygiene',
     titleNe: '१. सरसफाइ र स्वच्छता',
     subtitle: 'Sanitation standards for rooms, kitchens, drains, and shared spaces',
-    subtitleNe: 'कोठा, भान्सा, नाली र साझा स्थानहरूको सरसफाइ मापदण्ड',
+    subtitleNe: 'कोठा, बाथरुम, भान्सा र साझा स्थानहरूको सरसफाइ मापदण्ड',
     icon: Sparkles,
     iconBg: 'bg-emerald-50 text-emerald-600',
     items: [
@@ -423,7 +425,6 @@ export default function PublicLanding() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  // Only show and allow charter acknowledgment for signed-in non-admin tenants
   const isTenantUser =
     Boolean(user) &&
     !isAdmin &&
@@ -432,13 +433,11 @@ export default function PublicLanding() {
   const userAckStorageKey =
     isTenantUser && user?.id ? `smartrent_rules_accepted_${user.id}` : null;
 
-  // UI Filter, Lightbox & Room Photo Gallery States
-  const [floorFilter, setFloorFilter] = useState('ALL'); // ALL | GROUND | FIRST
+  const [floorFilter, setFloorFilter] = useState('ALL');
   const [availableOnly, setAvailableOnly] = useState(false);
   const [showLightbox, setShowLightbox] = useState(false);
-  const [galleryPreview, setGalleryPreview] = useState(null); // { room, index }
+  const [galleryPreview, setGalleryPreview] = useState(null);
 
-  // 13-Category Accordion & Tenant Acknowledgment States
   const [openRuleIndex, setOpenRuleIndex] = useState(0);
   const [expandAllRules, setExpandAllRules] = useState(false);
   const [rulesAcceptedLocal, setRulesAcceptedLocal] = useState(false);
@@ -457,7 +456,6 @@ export default function PublicLanding() {
     }
   }, [userAckStorageKey]);
 
-  // Reservation Modal States
   const [reservingRoom, setReservingRoom] = useState(null);
   const [requestType, setRequestType] = useState('RESERVE');
   const [moveInDate, setMoveInDate] = useState(new Date().toISOString().split('T')[0]);
@@ -470,7 +468,6 @@ export default function PublicLanding() {
   const [citizenshipDoc, setCitizenshipDoc] = useState(null);
   const [reservationMsg, setReservationMsg] = useState({ type: '', text: '' });
 
-  // Fetch Landing Data (On-Demand Only — Zero Background Polling)
   const { data, isLoading } = useQuery({
     queryKey: ['publicLandingData'],
     queryFn: async () => {
@@ -498,10 +495,7 @@ export default function PublicLanding() {
     'Sub-metered electricity (Rs. 15/unit) & fixed water (Rs. 100/room)',
     'सब-मिटर बिजुली (रु. १५/युनिट) र निश्चित पानी (रु. १००/कोठा)'
   );
-  const staticHeroBadge = t(
-    'Meet Developer',
-    'विकासकर्मीसँग भेट्नुहोस्'
-  );
+  const staticHeroBadge = t('Meet Developer', 'विकासकर्मीसँग भेट्नुहोस्');
 
   const acceptRulesMutation = useMutation({
     mutationFn: acceptDigitalLease,
@@ -552,9 +546,7 @@ export default function PublicLanding() {
   };
 
   const reserveMutation = useMutation({
-    mutationFn: async (formData) => {
-      return await createReservation(formData);
-    },
+    mutationFn: async (formData) => await createReservation(formData),
     onSuccess: () => {
       setReservationMsg({
         type: 'success',
@@ -637,15 +629,15 @@ export default function PublicLanding() {
     Math.max(previewImages.length - 1, 0)
   );
   const currentPreviewImg = previewImages[previewIndex];
+  const currentPreviewUrl = currentPreviewImg
+    ? getSafeMediaUrl(currentPreviewImg.image_url)
+    : null;
 
   return (
     <div className="w-full">
-      {/* ========================================================================= */}
-      {/* CLEAN, MINIMAL & STATIC HERO SECTION (ZERO DB BANNER QUERIES)             */}
-      {/* ========================================================================= */}
+      {/* HERO SECTION */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-10 lg:py-12">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
-          {/* Left Column: Crisp Headline, Compact Price Chips & Side-by-Side CTAs */}
           <div className="lg:col-span-6 space-y-4 sm:space-y-5">
             <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-slate-200/90 shadow-2xs text-xs font-bold text-slate-700">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -676,7 +668,6 @@ export default function PublicLanding() {
               )}
             </p>
 
-            {/* 3 Compact Visual Rate Cards */}
             <div className="grid grid-cols-3 gap-2.5 sm:gap-3 max-w-lg pt-1">
               <div className="p-3 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
                 <span className="text-[10px] font-bold uppercase text-slate-400 block">
@@ -715,7 +706,6 @@ export default function PublicLanding() {
               </div>
             </div>
 
-            {/* Side-by-Side Action Buttons */}
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 pt-1 max-w-lg">
               <a
                 href="#rooms-inventory"
@@ -750,7 +740,6 @@ export default function PublicLanding() {
             </div>
           </div>
 
-          {/* Right Column: Static 16:10 Hero Image Card (Loaded from /my-house.jpeg) */}
           <div className="lg:col-span-6">
             <div className="relative rounded-3xl bg-white p-2 sm:p-3 shadow-xl shadow-indigo-950/5 border border-slate-200/80">
               <div className="relative w-full aspect-[16/10] rounded-2xl overflow-hidden bg-slate-900 group">
@@ -762,7 +751,6 @@ export default function PublicLanding() {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/10 to-slate-950/25 pointer-events-none" />
 
-                {/* Top Left Verified Badge */}
                 <div className="absolute top-3 left-3 flex items-center gap-1.5">
                   <a
                     href="https://www.jasmirchaudhary.com.np/"
@@ -777,7 +765,6 @@ export default function PublicLanding() {
                   </a>
                 </div>
 
-                {/* Top Right Fullscreen Zoom Button */}
                 <div className="absolute top-3 right-3">
                   <button
                     type="button"
@@ -789,7 +776,6 @@ export default function PublicLanding() {
                   </button>
                 </div>
 
-                {/* Bottom Caption Overlay */}
                 <div className="absolute bottom-3 inset-x-3 rounded-2xl bg-white/95 backdrop-blur-md p-3 sm:p-3.5 shadow-lg flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
@@ -814,7 +800,7 @@ export default function PublicLanding() {
         </div>
       </section>
 
-      {/* REAL-TIME INVENTORY: ROOMS A1-A4 & B1-B5 */}
+      {/* REAL-TIME INVENTORY */}
       <section
         id="rooms-inventory"
         className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-10 border-t border-slate-200/70"
@@ -945,9 +931,7 @@ export default function PublicLanding() {
         )}
       </section>
 
-      {/* ========================================================================= */}
-      {/* HOUSE RULES & GUIDELINES (13 ACCORDION CARDS + HIGHLIGHTED FINES CARD)    */}
-      {/* ========================================================================= */}
+      {/* HOUSE RULES & GUIDELINES */}
       <section
         id="house-rules"
         className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 border-t border-slate-200/70 space-y-6"
@@ -973,7 +957,6 @@ export default function PublicLanding() {
           </button>
         </div>
 
-        {/* 13 ACCORDION CARDS */}
         <div className="space-y-2.5">
           {HOUSE_RULES_CATEGORIES.map((cat, idx) => {
             const isOpen = expandAllRules || openRuleIndex === idx;
@@ -1085,7 +1068,6 @@ export default function PublicLanding() {
           })}
         </div>
 
-        {/* SEPARATE HIGHLIGHTED CARD FOR DAMAGE FINES & PENALTIES */}
         <div className="rounded-3xl bg-gradient-to-br from-rose-50 via-white to-amber-50/50 border border-rose-200 p-5 sm:p-7 shadow-xs space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-rose-200/70 pb-3.5">
             <div className="flex items-center gap-2.5">
@@ -1144,7 +1126,6 @@ export default function PublicLanding() {
           </div>
         </div>
 
-        {/* IMPORTANT NOTICE & "I AGREE & ACCEPT" TENANT ACKNOWLEDGMENT CARD (LOGGED-IN TENANTS ONLY) */}
         {isTenantUser && (
           <div className="rounded-3xl bg-slate-900 text-white p-5 sm:p-7 shadow-lg space-y-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1248,7 +1229,7 @@ export default function PublicLanding() {
         </div>
       )}
 
-      {/* FULLSCREEN ROOM PHOTO GALLERY LIGHTBOX MODAL */}
+      {/* FULLSCREEN ROOM PHOTO / 360° GALLERY LIGHTBOX MODAL */}
       {galleryPreview && currentPreviewImg && (
         <div
           onClick={() => setGalleryPreview(null)}
@@ -1262,6 +1243,7 @@ export default function PublicLanding() {
               <h3 className="text-sm sm:text-base font-extrabold truncate">
                 {t('Room', 'कोठा')} {galleryPreview.room.room_number} •{' '}
                 {galleryPreview.room.title}
+                {currentPreviewImg.is_360 ? ' • 360°' : ''}
               </h3>
               <p className="text-xs text-slate-400 truncate">
                 {t('Photo', 'फोटो')} {previewIndex + 1} {t('of', 'मध्ये')} {previewImages.length}
@@ -1293,13 +1275,24 @@ export default function PublicLanding() {
             </div>
           </div>
 
-          <div className="relative flex-1 flex items-center justify-center my-4 overflow-hidden">
-            <img
-              src={currentPreviewImg.image_url}
-              alt={`Room ${galleryPreview.room.room_number} #${previewIndex + 1}`}
-              onClick={(e) => e.stopPropagation()}
-              className="max-h-[72vh] max-w-[92vw] object-contain rounded-2xl shadow-2xl"
-            />
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex-1 flex items-center justify-center my-4 overflow-hidden"
+          >
+            {currentPreviewImg.is_360 ? (
+              <PanoramaViewer
+                key={currentPreviewImg.id || currentPreviewUrl}
+                src={currentPreviewUrl}
+                caption={currentPreviewImg.caption || `Room ${galleryPreview.room.room_number} 360°`}
+                className="w-full max-w-5xl h-[68vh] rounded-2xl border border-white/15 shadow-2xl"
+              />
+            ) : (
+              <img
+                src={currentPreviewUrl}
+                alt={`Room ${galleryPreview.room.room_number} #${previewIndex + 1}`}
+                className="max-h-[72vh] max-w-[92vw] object-contain rounded-2xl shadow-2xl"
+              />
+            )}
           </div>
 
           {previewImages.length > 1 && (
@@ -1314,17 +1307,22 @@ export default function PublicLanding() {
                   onClick={() =>
                     setGalleryPreview((prev) => (prev ? { ...prev, index: idx } : null))
                   }
-                  className={`w-20 h-14 rounded-xl overflow-hidden border-2 transition cursor-pointer ${
+                  className={`relative w-20 h-14 rounded-xl overflow-hidden border-2 transition cursor-pointer ${
                     previewIndex === idx
                       ? 'border-indigo-500 scale-105'
                       : 'border-white/20 opacity-60 hover:opacity-100'
                   }`}
                 >
                   <img
-                    src={img.image_url}
+                    src={getSafeMediaUrl(img.image_url)}
                     alt={`Thumbnail ${idx + 1}`}
                     className="w-full h-full object-cover"
                   />
+                  {img.is_360 && (
+                    <span className="absolute bottom-0.5 left-0.5 px-1 rounded bg-indigo-600 text-[9px] font-extrabold text-white">
+                      360°
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -1571,7 +1569,9 @@ function RoomCard({ room, onAction, onPreviewImages, t }) {
     }
   }, [images.length, activeIdx]);
 
-  const currentImg = images[activeIdx]?.image_url;
+  const activeImageObj = images[activeIdx];
+  const currentImg = activeImageObj ? getSafeMediaUrl(activeImageObj.image_url) : null;
+  const hasAny360 = images.some((img) => Boolean(img?.is_360));
 
   return (
     <div
@@ -1582,7 +1582,6 @@ function RoomCard({ room, onAction, onPreviewImages, t }) {
       }`}
     >
       <div>
-        {/* Room Photo Showcase Header */}
         <div className="relative w-full aspect-[16/10] bg-slate-100 overflow-hidden group">
           {currentImg ? (
             <>
@@ -1593,6 +1592,12 @@ function RoomCard({ room, onAction, onPreviewImages, t }) {
                 className="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition-transform duration-500"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent pointer-events-none" />
+
+              {(activeImageObj?.is_360 || hasAny360) && (
+                <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-indigo-600/95 text-white text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wide shadow-xs backdrop-blur-md">
+                  360°
+                </span>
+              )}
 
               <button
                 type="button"
@@ -1645,7 +1650,6 @@ function RoomCard({ room, onAction, onPreviewImages, t }) {
           </span>
         </div>
 
-        {/* Card Details Body */}
         <div className="p-2.5 sm:p-4.5 pb-2">
           <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
             <h4 className="text-xs sm:text-base font-extrabold text-slate-900">
@@ -1679,7 +1683,6 @@ function RoomCard({ room, onAction, onPreviewImages, t }) {
         </div>
       </div>
 
-      {/* Footer Price + Reserve CTA */}
       <div className="px-2.5 sm:px-4.5 pb-3 sm:pb-4 pt-2 border-t border-slate-100 flex items-center justify-between gap-1.5">
         <div className="min-w-0">
           <p className="text-xs sm:text-base font-extrabold text-slate-900 truncate">

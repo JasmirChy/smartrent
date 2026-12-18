@@ -74,7 +74,7 @@ class RoomImageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = RoomImage
-        fields = ['id', 'image_url', 'caption', 'uploaded_at']
+        fields = ['id', 'image_url', 'caption', 'is_360', 'uploaded_at']
 
     def get_image_url(self, obj):
         if not obj.image:

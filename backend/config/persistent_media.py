@@ -237,6 +237,17 @@ FileSystemStorage.exists = _persistent_exists
 FileSystemStorage.delete = _persistent_delete
 
 
+def _apply_media_cors_headers(request, response):
+    origin = request.headers.get('Origin') if hasattr(request, 'headers') else request.META.get('HTTP_ORIGIN')
+    if origin:
+        response['Access-Control-Allow-Origin'] = origin
+        response['Access-Control-Allow-Credentials'] = 'true'
+        response['Vary'] = 'Origin'
+    else:
+        response['Access-Control-Allow-Origin'] = '*'
+    return response
+
+
 def serve_persistent_media(request, path):
     """
     Serves /media/<path> from disk if present, or restores it on-the-fly
@@ -252,12 +263,12 @@ def serve_persistent_media(request, path):
         content_type, _ = mimetypes.guess_type(abs_path)
         response = FileResponse(open(abs_path, 'rb'), content_type=content_type or 'application/octet-stream')
         response['Cache-Control'] = 'public, max-age=86400'
-        return response
+        return _apply_media_cors_headers(request, response)
 
     raw_bytes, content_type = restore_file_from_db(rel_path)
     if raw_bytes is not None:
         response = HttpResponse(raw_bytes, content_type=content_type or 'application/octet-stream')
         response['Cache-Control'] = 'public, max-age=86400'
-        return response
+        return _apply_media_cors_headers(request, response)
 
     raise Http404("Media file not found.")

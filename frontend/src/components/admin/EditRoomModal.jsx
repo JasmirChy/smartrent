@@ -13,6 +13,8 @@ import {
   Sparkles,
   ImagePlus,
   Trash2,
+  Compass,
+  Eye,
 } from 'lucide-react';
 import {
   updateRoomDetails,
@@ -30,10 +32,28 @@ const TITLE_PRESETS = [
   'Balcony Corner Suite',
 ];
 
-const MAX_ROOM_IMAGE_BYTES = 200 * 1024; // 200 KB
+const MAX_ROOM_IMAGE_BYTES = 200 * 1024; // 200 KB standard photo
+const MAX_360_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB 360° panorama
 const MAX_ROOM_IMAGES = 2;
 
-export default function EditRoomModal({ room, onClose, onSaved }) {
+function detectPanoramaRatio(file) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const ratio = img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : null;
+      URL.revokeObjectURL(url);
+      resolve(ratio);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(null);
+    };
+    img.src = url;
+  });
+}
+
+export default function EditRoomModal({ room, onClose, onSaved, onPreview360 }) {
   const { t } = useLanguage();
   const queryClient = useQueryClient();
 
@@ -45,8 +65,10 @@ export default function EditRoomModal({ room, onClose, onSaved }) {
   const [elecRate, setElecRate] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Room Photo Manager States (Max 2 images, < 200 KB each)
+  // Room Photo Manager States (Max 2 images; 200 KB standard / 5 MB 360°)
   const [roomImages, setRoomImages] = useState([]);
+  const [uploadAs360, setUploadAs360] = useState(false);
+  const [ratioHint, setRatioHint] = useState(null);
   const [imgUploading, setImgUploading] = useState(false);
   const [imgError, setImgError] = useState('');
   const [imgSuccess, setImgSuccess] = useState('');
@@ -62,6 +84,8 @@ export default function EditRoomModal({ room, onClose, onSaved }) {
       room.electricity_rate_per_unit != null ? String(room.electricity_rate_per_unit) : ''
     );
     setRoomImages(Array.isArray(room.images) ? room.images : []);
+    setUploadAs360(false);
+    setRatioHint(null);
     setErrorMsg('');
     setImgError('');
     setImgSuccess('');
@@ -124,12 +148,25 @@ export default function EditRoomModal({ room, onClose, onSaved }) {
       return;
     }
 
-    if (file.size > MAX_ROOM_IMAGE_BYTES) {
+    const ratio = await detectPanoramaRatio(file);
+    let effective360 = uploadAs360;
+    if (ratio != null) {
+      const rounded = Number(ratio.toFixed(2));
+      setRatioHint(rounded);
+      if (Math.abs(ratio - 2) < 0.15) {
+        effective360 = true;
+        setUploadAs360(true);
+      }
+    }
+
+    const limitBytes = effective360 ? MAX_360_IMAGE_BYTES : MAX_ROOM_IMAGE_BYTES;
+    if (file.size > limitBytes) {
       const kb = (file.size / 1024).toFixed(1);
+      const limitLabel = effective360 ? '5 MB' : '200 KB';
       setImgError(
         t(
-          `Image is ${kb} KB — must be under 200 KB.`,
-          `फोटोको साइज ${kb} KB छ — २०० KB भन्दा कम हुनुपर्छ।`
+          `Image is ${kb} KB — must be under ${limitLabel}.`,
+          `फोटोको साइज ${kb} KB छ — ${limitLabel} भन्दा कम हुनुपर्छ।`
         )
       );
       return;
@@ -139,11 +176,14 @@ export default function EditRoomModal({ room, onClose, onSaved }) {
       setImgUploading(true);
       const fd = new FormData();
       fd.append('image', file);
+      fd.append('is_360', String(effective360));
       const resData = await uploadRoomImage(room.id, fd);
       const updatedRoom = resData?.room;
       setRoomImages(Array.isArray(updatedRoom?.images) ? updatedRoom.images : []);
       setImgSuccess(
-        t('Room photo uploaded!', 'कोठाको फोटो अपलोड भयो!')
+        effective360
+          ? t('360° panorama uploaded!', '३६०° प्यानोरमा अपलोड भयो!')
+          : t('Room photo uploaded!', 'कोठाको फोटो अपलोड भयो!')
       );
       invalidateRoomQueries();
       if (updatedRoom && typeof onSaved === 'function') {
@@ -167,9 +207,7 @@ export default function EditRoomModal({ room, onClose, onSaved }) {
       const resData = await deleteRoomImage(room.id, imageId);
       const updatedRoom = resData?.room;
       setRoomImages(Array.isArray(updatedRoom?.images) ? updatedRoom.images : []);
-      setImgSuccess(
-        t('Photo removed.', 'फोटो हटाइयो।')
-      );
+      setImgSuccess(t('Photo removed.', 'फोटो हटाइयो।'));
       invalidateRoomQueries();
       if (updatedRoom && typeof onSaved === 'function') {
         onSaved(updatedRoom);
@@ -286,7 +324,7 @@ export default function EditRoomModal({ room, onClose, onSaved }) {
             </p>
           </div>
 
-          {/* Room Photos Manager (Max 2 • Under 200 KB each) */}
+          {/* Room Photos Manager (Max 2 • 200 KB standard / 5 MB 360°) */}
           <div className="p-3.5 rounded-2xl bg-indigo-50/40 border border-indigo-100 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
@@ -297,9 +335,37 @@ export default function EditRoomModal({ room, onClose, onSaved }) {
                 )}
               </span>
               <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white border border-indigo-200 text-indigo-700">
-                {t('Max 200 KB / image', 'अधिकतम २०० KB / फोटो')}
+                {uploadAs360
+                  ? t('Max 5 MB (360°)', 'अधिकतम ५ MB (३६०°)')
+                  : t('Max 200 KB / image', 'अधिकतम २०० KB / फोटो')}
               </span>
             </div>
+
+            <label className="flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-white border border-indigo-100 cursor-pointer">
+              <span className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                <Compass className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                {t(
+                  'Upload next photo as 360° panorama',
+                  'अर्को फोटो ३६०° प्यानोरमाको रूपमा अपलोड गर्नुहोस्'
+                )}
+              </span>
+              <input
+                type="checkbox"
+                checked={uploadAs360}
+                disabled={imgUploading}
+                onChange={(e) => setUploadAs360(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              />
+            </label>
+
+            {ratioHint != null && (
+              <p className="text-[10px] font-semibold text-slate-500">
+                {t(
+                  `Last aspect ratio: ${ratioHint}:1 (2:1 auto-selects 360°). Upload flat and 360° photos separately.`,
+                  `पछिल्लो अनुपात: ${ratioHint}:1 (२:१ मा स्वतः ३६०° चयन हुन्छ)। सामान्य र ३६०° फोटो छुट्टाछुट्टै अपलोड गर्नुहोस्।`
+                )}
+              </p>
+            )}
 
             {imgError && (
               <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold">
@@ -326,16 +392,30 @@ export default function EditRoomModal({ room, onClose, onSaved }) {
                   />
                   <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-slate-950/75 text-white text-[10px] font-extrabold">
                     #{idx + 1}
+                    {img.is_360 ? ' • 360°' : ''}
                   </span>
-                  <button
-                    type="button"
-                    disabled={imgUploading}
-                    onClick={() => handleRoomPhotoDelete(img.id)}
-                    className="absolute top-1.5 right-1.5 p-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white shadow transition cursor-pointer"
-                    title={t('Remove photo', 'फोटो हटाउनुहोस्')}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+                    {img.is_360 && typeof onPreview360 === 'function' && (
+                      <button
+                        type="button"
+                        disabled={imgUploading}
+                        onClick={() => onPreview360(img, room)}
+                        className="p-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white shadow transition cursor-pointer"
+                        title={t('Preview 360°', '३६०° प्रिभ्यू हेर्नुहोस्')}
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={imgUploading}
+                      onClick={() => handleRoomPhotoDelete(img.id)}
+                      className="p-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white shadow transition cursor-pointer"
+                      title={t('Remove photo', 'फोटो हटाउनुहोस्')}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               ))}
 
@@ -347,10 +427,14 @@ export default function EditRoomModal({ room, onClose, onSaved }) {
                     <>
                       <ImagePlus className="w-4 h-4 text-indigo-600 mb-1" />
                       <span className="text-[11px] font-extrabold text-indigo-700">
-                        {t('+ Add Photo', '+ फोटो थप्नुहोस्')}
+                        {uploadAs360
+                          ? t('+ Add 360° Photo', '+ ३६०° फोटो थप्नुहोस्')
+                          : t('+ Add Photo', '+ फोटो थप्नुहोस्')}
                       </span>
                       <span className="text-[10px] text-slate-400 mt-0.5">
-                        {t('Under 200 KB', '२०० KB भन्दा कम')}
+                        {uploadAs360
+                          ? t('Under 5 MB', '५ MB भन्दा कम')
+                          : t('Under 200 KB', '२०० KB भन्दा कम')}
                       </span>
                     </>
                   )}

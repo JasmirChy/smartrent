@@ -61,17 +61,20 @@ class Room(models.Model):
 
 
 class RoomImage(models.Model):
-    """Stores up to 2 photos per room (max 200 KB each) uploaded by Admin."""
+    """Stores photos per room (standard flat or 360° equirectangular) uploaded by Admin."""
     room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name='images')
     image = models.ImageField(upload_to='room_photos/')
     caption = models.CharField(max_length=100, blank=True)
+    is_360 = models.BooleanField(default=False)
     uploaded_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ['id']
 
     def __str__(self):
-        return f"Room {self.room.room_number} Photo #{self.id}"
+        label = "360° Photo" if self.is_360 else "Photo"
+        return f"Room {self.room.room_number} {label} #{self.id}"
+
 
 class Tenancy(models.Model):
     room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name='tenancies')
